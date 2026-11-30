@@ -6,6 +6,7 @@ import TopBar from '../components/TopBar.jsx';
 import { useAppContext } from '../context/AppContext.jsx';
 import { getReadingPersonality } from '../data/personalities.js';
 import { buildQuizSet, getTopWeightEntries, mergeWeightMaps } from '../data/quizQuestions.js';
+import { parseFreeText } from '../logic/recommender.js';
 import './ProfileQuizScreen.css';
 
 const buildEmptyWeightMap = () => ({
@@ -22,12 +23,13 @@ const getTopWeightKey = (weights = {}) => getTopWeightEntries(weights)[0] || nul
 
 export default function ProfileQuizScreen() {
   const navigate = useNavigate();
-  const { userProfile, setUserProfile } = useAppContext();
+  const { userProfile, library, setLastSearch, setUserProfile } = useAppContext();
   const [quiz, setQuiz] = useState(() => buildQuizSet(userProfile?.lastQuizQuestionIds || []));
   const [answers, setAnswers] = useState(() => Array(5).fill(null));
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [started, setStarted] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [personality, setPersonality] = useState('The Cozy Escapist');
 
   const currentQuestion = useMemo(() => quiz[selectedIndex], [quiz, selectedIndex]);
@@ -110,6 +112,25 @@ export default function ProfileQuizScreen() {
     finishQuiz();
   };
 
+  const handleDescriptionSearch = () => {
+    const trimmedQuery = searchQuery.trim();
+    if (!trimmedQuery) return;
+
+    const search = {
+      query: trimmedQuery,
+      profile: userProfile,
+      mood: '',
+      gives: [],
+      length: '',
+      filters: {},
+      freeTextPrefs: parseFreeText(trimmedQuery),
+      library,
+    };
+
+    setLastSearch(search);
+    navigate('/results');
+  };
+
   if (!started && !completed) {
     return (
       <main className="profile-quiz-screen">
@@ -118,6 +139,25 @@ export default function ProfileQuizScreen() {
           <span className="profile-quiz-step">Quiz mini-match</span>
           <h1>Find your next great read.</h1>
           <p>Answer five quick this-or-that prompts to sharpen your reading profile without changing your taste until you finish.</p>
+          <div className="profile-quiz-search">
+            <label className="profile-quiz-search__label" htmlFor="quiz-description-search">Or search by description</label>
+            <input
+              id="quiz-description-search"
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="e.g. comedy, horror, or I want a short funny book set in Greece"
+              type="text"
+              value={searchQuery}
+            />
+            <button
+              className="profile-quiz-button profile-quiz-button--secondary"
+              disabled={!searchQuery.trim()}
+              onClick={handleDescriptionSearch}
+              type="button"
+            >
+              Search by description
+            </button>
+          </div>
+
           <div className="profile-quiz-actions">
             <button className="profile-quiz-button profile-quiz-button--primary" onClick={() => setStarted(true)} type="button">Start quiz</button>
             <button className="profile-quiz-button profile-quiz-button--secondary" onClick={() => generateNewQuiz()} type="button">🔀 Generate new questions</button>
